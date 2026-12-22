@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Family Expense & Cashflow Tracker</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 18px; }
+    .app { max-width: 1180px; margin: 0 auto; }
+
+    header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.4rem; }
+    h2 { margin: 0 0 10px; font-size: 1.05rem; color: var(--text); }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    input, select, button {
+      background: var(--card); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 9px 11px; font-size: 0.92rem;
+    }
+    input[readonly] { background: var(--card-2); color: var(--accent); font-weight: 600; }
+    input:focus, select:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+    button { background: var(--accent); color: #0f172a; font-weight: 600; cursor: pointer; border: none; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    button.privacy-active { background: var(--amber); color: #0f172a; border-color: var(--amber); }
+    button.danger { background: transparent; color: var(--red); border: 1px solid var(--red); padding: 5px 10px; font-size: 0.8rem; }
+    button.small { padding: 7px 11px; font-size: 0.84rem; }
+
+    .grid-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+    .grid-summary .card { margin-bottom: 0; }
+    .label { color: var(--muted); font-size: 0.78rem; }
+    .value { font-size: 1.28rem; font-weight: 700; margin-top: 4px; }
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+    .amber { color: var(--amber); }
+    .sub { font-size: 0.78rem; color: var(--muted); margin-top: 3px; }
+
+    form.tx-form, form.inst-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    form.tx-form .span-2, form.inst-form .span-2 { grid-column: span 2; }
+    .hidden { display: none !important; }
+
+    .acc-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 10px; margin-top: 10px; }
+    .acc-item { background: var(--card-2); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+    .acc-name { font-size: 0.82rem; color: var(--muted); display: flex; justify-content: space-between; gap: 6px; }
+    .acc-bal { font-size: 1.08rem; font-weight: 700; margin-top: 4px; }
+    .acc-form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+    .table-wrap { overflow-x: auto; margin-top: 8px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; font-size: 0.85rem; }
+    th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+    .right { text-align: right; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.74rem; border: 1px solid var(--border); white-space: nowrap; }
+    .badge.income { color: var(--green); border-color: rgba(74,222,128,0.4); }
+    .badge.expense { color: var(--red); border-color: rgba(248,113,113,0.4); }
+    .badge.cc { color: var(--amber); border-color: rgba(251,191,36,0.4); }
+    .badge.inst { color: var(--accent); border-color: rgba(56,189,248,0.4); }
+    .actions-cell { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+    /* Password Lock Screen */
+    .lock-screen {
+      position: fixed; inset: 0; background: var(--bg);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px; z-index: 9999;
+    }
+    .lock-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 24px; width: 100%; max-width: 340px; text-align: center;
+    }
+    .lock-card h2 { margin-bottom: 6px; }
+    .lock-card form { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+    .lock-card input { text-align: center; letter-spacing: 0.25em; font-size: 1.15rem; }
+    .lock-error { color: var(--red); font-size: 0.82rem; min-height: 1.1em; }
+
+    /* Tablet */
+    @media (max-width: 860px) {
+      form.tx-form, form.inst-form { grid-template-columns: 1fr 1fr; }
+      form.tx-form .span-2, form.inst-form .span-2 { grid-column: span 2; }
+    }
+
+    /* Phone layout */
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      h1 { font-size: 1.2rem; }
+      header { flex-direction: column; align-items: stretch; gap: 10px; }
+      header .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      header .controls label { display: none; }
+      header .controls input[type="month"] { grid-column: span 2; width: 100%; }
+      header .controls button { width: 100%; }
+
+      /* Prevent iOS zoom on focus */
+      input, select, button { font-size: 16px; }
+      button.small, button.danger { font-size: 0.84rem; padding: 8px 10px; }
+
+      .grid-summary { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .grid-summary .card:first-child { grid-column: span 2; }
+      .card { padding: 12px; margin-bottom: 12px; }
+      .value { font-size: 1.12rem; }
+
+      form.tx-form, form.inst-form { grid-template-columns: 1fr; gap: 8px; }
+      form.tx-form .span-2, form.inst-form .span-2 { grid-column: span 1; }
+      .acc-list { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .acc-form { flex-direction: column; }
+      .acc-form input, .acc-form button { width: 100%; }
+
+      .table-header-row { flex-direction: column; align-items: stretch !important; }
+      .table-header-row .controls { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+      .table-header-row select { width: 100%; }
+
+      /* Stacked card-style tables on phone */
+      table.responsive-table thead { display: none; }
+      table.responsive-table,
+      table.responsive-table tbody,
+      table.responsive-table tr,
+      table.responsive-table td { display: block; width: 100%; }
+      table.responsive-table tr {
+        background: var(--card-2);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 10px;
+      }
+      table.responsive-table td {
+        border: none;
+        padding: 4px 0;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        text-align: right;
+        font-size: 0.86rem;
+      }
+      table.responsive-table td::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 600;
+        text-align: left;
+        flex-shrink: 0;
+      }
+      table.responsive-table td.no-label { display: block; text-align: left; }
+      table.responsive-table td.no-label::before { display: none; }
+      table.responsive-table td.actions-cell {
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px solid var(--border);
+        justify-content: flex-end;
+      }
+      table.responsive-table td.empty-row { justify-content: center; text-align: center; padding: 12px; }
+      table.responsive-table td.empty-row::before { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Password Gate -->
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-card">
+      <h2>Locked</h2>
+      <div class="sub">Enter PIN to open the tracker.</div>
+      <form id="lockForm">
+        <input type="password" id="lockInput" inputmode="numeric" placeholder="PIN" autocomplete="off" autofocus required />
+        <button type="submit">Unlock</button>
+        <div class="lock-error" id="lockError"></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="app hidden" id="appRoot">
+    <header>
+      <h1>Family Expense Tracker</h1>
+      <div class="controls">
+        <label class="label" for="monthPicker">Month:</label>
+        <input type="month" id="monthPicker" />
+        <button type="button" class="secondary small" id="privacyBtn">Hide (******)</button>
+        <button type="button" class="secondary small" id="lockBtn">Lock</button>
+        <button type="button" class="secondary small" id="exportCsv">Export CSV</button>
+        <button type="button" class="secondary small" id="exportJson">Backup JSON</button>
+        <button type="button" class="secondary small" id="importJsonBtn">Restore</button>
+        <input type="file" id="importJsonInput" accept=".json" hidden />
+      </div>
+    </header>
+
+    <!-- Summary Cards -->
+    <div class="grid-summary">
+      <div class="card">
+        <div class="label">Total Money on Hand</div>
+        <div class="value" id="totalOnHand">₱0.00</div>
+        <div class="sub">Banks + Cash</div>
+      </div>
+      <div class="card">
+        <div class="label">Income (Month)</div>
+        <div class="value green" id="monthIncome">₱0.00</div>
+      </div>
+      <div class="card">
+        <div class="label">Our Expenses</div>
+        <div class="value red" id="monthOurExpense">₱0.00</div>
+      </div>
+      <div class="card">
+        <div class="label">Relatives CC</div>
+        <div class="value amber" id="monthRelativeExpense">₱0.00</div>
+        <div class="sub" id="relativesBreakdown">Repaid vs owed</div>
+      </div>
+      <div class="card">
+        <div class="label">Net Cashflow</div>
+        <div class="value" id="monthNet">₱0.00</div>
+      </div>
+    </div>
+
+    <!-- Add Entry -->
+    <div class="card">
+      <h2>Add Entry</h2>
+      <form class="tx-form" id="txForm">
+        <input type="date" id="txDate" required />
+        <select id="txType" required>
+          <option value="expense">Cash / Bank Expense</option>
+          <option value="income">Income</option>
+          <option value="cc">Credit Card Expense</option>
+          <option value="reimbursement">Relative Repayment</option>
+        </select>
+        <select id="txCategory" required></select>
+        <select id="txPerson" required></select>
+        <select id="txRelativeSelect" class="hidden">
+          <option value="">Select Relative...</option>
+          <option>Mama</option>
+          <option>Papa Juan</option>
+          <option>Papa Edmer</option>
+          <option>Baby</option>
+          <option>Julieana</option>
+          <option>Ate Gab</option>
+          <option>Amehty</option>
+          <option value="OTHER">Other (type below)</option>
+        </select>
+        <input type="text" id="txRelativeCustom" class="hidden" placeholder="Other relative name" />
+        <select id="txAccount" required></select>
+        <input type="number" id="txAmount" placeholder="Amount (₱)" step="0.01" min="0.01" required />
+        <input type="text" id="txDesc" class="span-2" placeholder="Description" required />
+        <select id="txStatus"></select>
+        <button type="submit">Add Entry</button>
+      </form>
+    </div>
+
+    <!-- Installments & Repayment Codes -->
+    <div class="card">
+      <h2>Installment Plans &amp; Repayment Codes</h2>
+      <form class="inst-form" id="instForm">
+        <input type="text" id="instCode" readonly title="Auto-generated code" />
+        <select id="instCard" required>
+          <option>UnionBank CC (Pau)</option>
+          <option>BPI CC (Pau)</option>
+          <option>UnionBank CC (Jane)</option>
+          <option>BPI CC (Jane)</option>
+          <option>Lazada Installment</option>
+          <option>Shopee Installment</option>
+        </select>
+        <select id="instRelative" required>
+          <option value="Pau">Pau</option>
+          <option value="Jane">Jane</option>
+          <option value="Mama">Mama</option>
+          <option value="Papa Juan">Papa Juan</option>
+          <option value="Papa Edmer">Papa Edmer</option>
+          <option value="Baby">Baby</option>
+          <option value="Julieana">Julieana</option>
+          <option value="Ate Gab">Ate Gab</option>
+          <option value="Amehty">Amehty</option>
+        </select>
+        <input type="text" id="instDesc" placeholder="Item description" required />
+        <input type="number" id="instTotalAmt" placeholder="Total Amt (₱)" step="0.01" min="0.01" required />
+        <input type="number" id="instTerms" placeholder="Total Terms" min="1" required />
+        <input type="number" id="instPaidTerms" placeholder="Paid Terms" min="0" value="0" required />
+        <input type="number" id="instMonthlyAmt" placeholder="Per Term (optional)" step="0.01" min="0" />
+        <button type="submit" class="span-2">Add Installment</button>
+      </form>
+
+      <div class="table-wrap">
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Source / Card</th>
+              <th>Person</th>
+              <th>Item</th>
+              <th class="right">Total</th>
+              <th class="right">Per Term</th>
+              <th>Progress</th>
+              <th class="right">Left</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="instRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Credit Card Summary -->
+    <div class="card">
+      <h2>Credit Card Spend (Month)</h2>
+      <div class="acc-list" id="ccSummaryList"></div>
+    </div>
+
+    <!-- Banks & Cash Accounts -->
+    <div class="card">
+      <h2>Banks &amp; Cash Accounts</h2>
+      <div class="acc-list" id="accountsList"></div>
+      <div class="acc-form">
+        <input type="text" id="newAccName" placeholder="Account name (e.g., BDO, GCash)" />
+        <input type="number" id="newAccStart" placeholder="Starting balance (₱)" step="0.01" />
+        <button type="button" class="secondary small" id="addAccountBtn">Add / Update</button>
+      </div>
+    </div>
+
+    <!-- Monthly Entries -->
+    <div class="card">
+      <div class="table-header-row" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <h2 style="margin:0;">Monthly Entries</h2>
+        <div class="controls">
+          <select id="filterType">
+            <option value="ALL">All Types</option>
+            <option value="income">Income</option>
+            <option value="expense">Expense</option>
+            <option value="cc">Credit Card</option>
+            <option value="reimbursement">Repayment</option>
+            <option value="installment">Installment History</option>
+          </select>
+          <select id="filterPerson"></select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="responsive-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Type</th>
+              <th>Description</th>
+              <th>Category</th>
+              <th>Person</th>
+              <th>Code</th>
+              <th>Account / Card</th>
+              <th>Status</th>
+              <th class="right">Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="txRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const APP_PASSWORD = '4948';
+    const UNLOCK_KEY = 'jp_family_tracker_unlocked';
+    const lockScreen = document.getElementById('lockScreen');
+    const appRoot = document.getElementById('appRoot');
+    const lockForm = document.getElementById('lockForm');
+    const lockInput = document.getElementById('lockInput');
+    const lockError = document.getElementById('lockError');
+    const lockBtn = document.getElementById('lockBtn');
+
+    function unlockApp() {
+      lockScreen.classList.add('hidden');
+      appRoot.classList.remove('hidden');
+      lockError.textContent = '';
+      lockInput.value = '';
+    }
+    function lockApp() {
+      sessionStorage.removeItem(UNLOCK_KEY);
+      appRoot.classList.add('hidden');
+      lockScreen.classList.remove('hidden');
+      lockInput.value = '';
+      lockError.textContent = '';
+      lockInput.focus();
+    }
+    if (sessionStorage.getItem(UNLOCK_KEY) === 'true') unlockApp();
+    lockForm.addEventListener('submit', e => {
+      e.preventDefault();
+      if (lockInput.value.trim() === APP_PASSWORD) {
+        sessionStorage.setItem(UNLOCK_KEY, 'true');
+        unlockApp();
+      } else {
+        lockError.textContent = 'Incorrect PIN.';
+        lockInput.value = '';
+        lockInput.focus();
+      }
+    });
+    lockBtn.addEventListener('click', lockApp);
+
+    const STORAGE_KEY = 'jp_family_tracker_v2';
+    const PRIVACY_KEY = 'jp_family_tracker_privacy';
+    const php = new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' });
+    const CREDIT_CARDS = ['UnionBank CC (Pau)', 'BPI CC (Pau)', 'UnionBank CC (Jane)', 'BPI CC (Jane)'];
+
+    let privacyHidden = localStorage.getItem(PRIVACY_KEY) === 'true';
+    function formatMoney(val) { return privacyHidden ? '******' : php.format(val); }
+
+    const FORM_RULES = {
+      income: {
+        categories: ['Salary', 'Business / Side', 'Allowance / Gift', 'Refund', 'Other'],
+        people: ['Pau', 'Jane', 'Household'],
+        statuses: [{ value: 'settled', label: 'Received' }],
+        descPlaceholder: 'Description',
+        showRelative: false,
+        useCreditCards: false
+      },
+      expense: {
+        categories: ['Food & Groceries', 'Medicine & Health', 'Bills & Utilities', 'Transport & Gas', 'Kids & Family', 'Shopping', 'Other'],
+        people: ['Pau', 'Jane', 'Household'],
+        statuses: [{ value: 'settled', label: 'Paid' }],
+        descPlaceholder: 'Description',
+        showRelative: false,
+        useCreditCards: false
+      },
+      cc: {
+        categories: ['Food & Groceries', 'Medicine & Health', 'Bills & Utilities', 'Transport & Gas', 'Kids & Family', 'Shopping', 'Other'],
+        people: ['Pau', 'Jane', 'Relative', 'Household'],
+        statuses: [
+          { value: 'settled', label: 'Settled' },
+          { value: 'unpaid', label: 'Unpaid / To Reimburse' }
+        ],
+        descPlaceholder: 'Description',
+        showRelative: true,
+        useCreditCards: true
+      },
+      reimbursement: {
+        categories: ['CC Repayment', 'Other Repayment'],
+        people: ['Relative'],
+        statuses: [
+          { value: 'settled', label: 'Paid / Received' },
+          { value: 'partial', label: 'Partial' }
+        ],
+        descPlaceholder: 'Description',
+        showRelative: true,
+        useCreditCards: false
+      }
+    };
+
+    const defaultState = {
+      accounts: [
+        { id: 'cash', name: 'Cash on Hand', start: 0 },
+        { id: 'bdo', name: 'BDO', start: 0 },
+        { id: 'bpi_pau', name: 'BPI Pau', start: 0 },
+        { id: 'bpi_jane', name: 'BPI Jane', start: 0 },
+        { id: 'cimb', name: 'CIMB', start: 0 },
+        { id: 'maribank', name: 'Maribank', start: 0 },
+        { id: 'gcash', name: 'GCash', start: 0 }
+      ],
+      installments: [],
+      transactions: []
+    };
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : structuredClone(defaultState);
+        if (!Array.isArray(parsed.installments)) parsed.installments = [];
+        return parsed;
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+    function normalizeCode(c) { return String(c || '').trim().toUpperCase(); }
+
+    function generateNextInstallmentCode() {
+      let maxNum = 0;
+      state.installments.forEach(inst => {
+        const m = String(inst.code || '').match(/(\d+)$/);
+        if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      });
+      return `INST-${String(maxNum + 1).padStart(3, '0')}`;
+    }
+
+    const monthPicker = document.getElementById('monthPicker');
+    const privacyBtn = document.getElementById('privacyBtn');
+    const txDate = document.getElementById('txDate');
+    const txType = document.getElementById('txType');
+    const txCategory = document.getElementById('txCategory');
+    const txPerson = document.getElementById('txPerson');
+    const txRelativeSelect = document.getElementById('txRelativeSelect');
+    const txRelativeCustom = document.getElementById('txRelativeCustom');
+    const txAccount = document.getElementById('txAccount');
+    const txAmount = document.getElementById('txAmount');
+    const txDesc = document.getElementById('txDesc');
+    const txStatus = document.getElementById('txStatus');
+    const filterPerson = document.getElementById('filterPerson');
+    const filterType = document.getElementById('filterType');
+    const instCodeInput = document.getElementById('instCode');
+
+    const now = new Date();
+    monthPicker.value = now.toISOString().slice(0, 7);
+    txDate.value = now.toISOString().slice(0, 10);
+
+    function esc(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    function updatePrivacyButton() {
+      privacyBtn.textContent = privacyHidden ? 'Show (₱)' : 'Hide (******)';
+      privacyBtn.classList.toggle('privacy-active', privacyHidden);
+    }
+    privacyBtn.addEventListener('click', () => {
+      privacyHidden = !privacyHidden;
+      localStorage.setItem(PRIVACY_KEY, String(privacyHidden));
+      updatePrivacyButton();
+      render();
+    });
+
+    function setSelectOptions(selectEl, items, preserveValue = false) {
+      const prev = selectEl.value;
+      selectEl.innerHTML = items.map(item => {
+        if (typeof item === 'string') return `<option value="${esc(item)}">${esc(item)}</option>`;
+        return `<option value="${esc(item.value)}">${esc(item.label)}</option>`;
+      }).join('');
+      if (preserveValue && items.some(i => (typeof i === 'string' ? i : i.value) === prev)) {
+        selectEl.value = prev;
+      }
+    }
+
+    function syncAccountDropdown() {
+      const rule = FORM_RULES[txType.value] || FORM_RULES.expense;
+      if (rule.useCreditCards) setSelectOptions(txAccount, CREDIT_CARDS, true);
+      else setSelectOptions(txAccount, state.accounts.map(a => a.name), true);
+    }
+
+    function syncFormFields() {
+      const rule = FORM_RULES[txType.value] || FORM_RULES.expense;
+      setSelectOptions(txCategory, rule.categories, true);
+      setSelectOptions(txPerson, rule.people, true);
+      setSelectOptions(txStatus, rule.statuses, true);
+      syncAccountDropdown();
+      txDesc.placeholder = rule.descPlaceholder;
+
+      const needsRelative = rule.showRelative && txPerson.value === 'Relative';
+      txRelativeSelect.classList.toggle('hidden', !needsRelative);
+      txRelativeSelect.required = needsRelative;
+      const needsCustom = needsRelative && txRelativeSelect.value === 'OTHER';
+      txRelativeCustom.classList.toggle('hidden', !needsCustom);
+      txRelativeCustom.required = needsCustom;
+      if (!needsRelative) {
+        txRelativeSelect.value = '';
+        txRelativeCustom.value = '';
+      }
+
+      if (txType.value === 'cc' && txPerson.value === 'Relative') txStatus.value = 'unpaid';
+      else if (txType.value === 'cc' && txPerson.value !== 'Relative') txStatus.value = 'settled';
+    }
+
+    function syncFilterFields() {
+      const t = filterType.value;
+      if (t === 'ALL' || t === 'installment') {
+        setSelectOptions(filterPerson, [{ value: 'ALL', label: 'All People' }, 'Pau', 'Jane', 'Relative', 'Household'], true);
+      } else {
+        const people = (FORM_RULES[t] || FORM_RULES.expense).people;
+        setSelectOptions(filterPerson, [{ value: 'ALL', label: 'All People' }, ...people], true);
+      }
+    }
+
+    function computeAccountBalances() {
+      const balances = {};
+      state.accounts.forEach(a => balances[a.name] = Number(a.start || 0));
+      state.transactions.forEach(tx => {
+        if (!(tx.account in balances)) return;
+        const amt = Number(tx.amount);
+        if (tx.type === 'income' || tx.type === 'reimbursement') balances[tx.account] += amt;
+        else if (tx.type === 'expense' || tx.type === 'installment') balances[tx.account] -= amt;
+      });
+      return balances;
+    }
+
+    function renderAccounts() {
+      const balances = computeAccountBalances();
+      syncAccountDropdown();
+      let total = 0;
+      document.getElementById('accountsList').innerHTML = state.accounts.map(a => {
+        const bal = balances[a.name] ?? 0;
+        total += bal;
+        return `
+          <div class="acc-item">
+            <div class="acc-name"><span>${esc(a.name)}</span></div>
+            <div class="acc-bal ${bal < 0 ? 'red' : 'green'}">${formatMoney(bal)}</div>
+            <div class="sub">Start: ${formatMoney(a.start || 0)}</div>
+          </div>`;
+      }).join('');
+      document.getElementById('totalOnHand').textContent = formatMoney(total);
+    }
+
+    function renderCreditCardSummary(monthlyTx) {
+      const totals = {};
+      CREDIT_CARDS.forEach(c => totals[c] = 0);
+      monthlyTx.forEach(tx => {
+        if (tx.type === 'cc') totals[tx.account] = (totals[tx.account] || 0) + Number(tx.amount);
+      });
+      document.getElementById('ccSummaryList').innerHTML = Object.entries(totals).map(([card, amt]) => `
+        <div class="acc-item">
+          <div class="acc-name"><span>${esc(card)}</span></div>
+          <div class="acc-bal amber">${formatMoney(amt)}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderInstallments() {
+      instCodeInput.value = generateNextInstallmentCode();
+      const tbody = document.getElementById('instRows');
+      if (!state.installments.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="sub empty-row">No installment plans yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = state.installments.map(inst => {
+        const code = normalizeCode(inst.code);
+        const terms = Math.max(1, Number(inst.terms || 1));
+        const paid = Math.min(terms, Number(inst.paidTerms || 0));
+        const rem = Math.max(0, terms - paid);
+        const nextTerm = paid + 1;
+        const perTerm = Number(inst.monthlyAmt || (Number(inst.totalAmt || 0) / terms));
+        return `
+          <tr>
+            <td data-label="Code"><b>${esc(code)}</b></td>
+            <td data-label="Source">${esc(inst.card)}</td>
+            <td data-label="Person">${esc(inst.relative)}</td>
+            <td data-label="Item">${esc(inst.desc)}</td>
+            <td data-label="Total" class="right">${formatMoney(inst.totalAmt)}</td>
+            <td data-label="Per Term" class="right">${formatMoney(perTerm)}</td>
+            <td data-label="Progress"><span class="badge inst">${paid} / ${terms} paid</span></td>
+            <td data-label="Left" class="right"><b>${rem}</b></td>
+            <td class="actions-cell no-label">
+              <button type="button" class="small" ${rem === 0 ? 'disabled' : ''} onclick="payInstallmentTerm('${esc(code)}')">Pay #${nextTerm}</button>
+              <button type="button" class="danger" onclick="deleteInstallment('${esc(code)}')">Del</button>
+            </td>
+          </tr>`;
+      }).join('');
+    }
+
+    window.payInstallmentTerm = function(code) {
+      const target = normalizeCode(code);
+      const inst = state.installments.find(i => normalizeCode(i.code) === target);
+      if (!inst) return;
+      const terms = Math.max(1, Number(inst.terms || 1));
+      const paid = Math.min(terms, Number(inst.paidTerms || 0));
+      if (paid >= terms) return;
+      const termNum = paid + 1;
+      const perTerm = Number(inst.monthlyAmt || (Number(inst.totalAmt || 0) / terms));
+      const ok = confirm(
+        `Confirm payment for ${target} (${inst.desc} — ${inst.relative})?\n` +
+        `Term: #${termNum} of ${terms}\n` +
+        `Amount: ${php.format(perTerm)}`
+      );
+      if (!ok) return;
+
+      inst.paidTerms = termNum;
+      const isRelative = !['Pau', 'Jane'].includes(inst.relative);
+      const isOnline = /lazada|shopee/i.test(inst.card || '');
+      state.transactions.push({
+        id: crypto.randomUUID(),
+        date: new Date().toISOString().slice(0, 10),
+        type: isRelative ? 'reimbursement' : 'installment',
+        category: isOnline
+          ? (isRelative ? `${inst.card.split(' ')[0]} Repayment` : inst.card)
+          : (isRelative ? 'Installment Repayment' : 'Installment Amortization'),
+        person: isRelative ? 'Relative' : inst.relative,
+        relativeName: isRelative ? inst.relative : '',
+        installmentCode: target,
+        account: isRelative ? 'Cash on Hand' : (state.accounts[0]?.name || 'Cash on Hand'),
+        amount: perTerm,
+        desc: `${inst.desc} (Term ${termNum}/${terms})`,
+        status: 'settled'
+      });
+      saveState();
+      render();
+    };
+
+    window.deleteInstallment = function(code) {
+      const target = normalizeCode(code);
+      const inst = state.installments.find(i => normalizeCode(i.code) === target);
+      const label = inst ? `${target} (${inst.desc})` : target;
+      if (!confirm(`Delete installment ${label}?`)) return;
+      state.installments = state.installments.filter(i => normalizeCode(i.code) !== target);
+      saveState();
+      render();
+    };
+
+    function render() {
+      renderAccounts();
+      renderInstallments();
+      const month = monthPicker.value;
+      const pFilter = filterPerson.value;
+      const tFilter = filterType.value;
+
+      const monthlyTx = state.transactions.filter(tx => tx.date.startsWith(month));
+      renderCreditCardSummary(monthlyTx);
+
+      let income = 0, ourExp = 0, relCC = 0, relRepaid = 0;
+      monthlyTx.forEach(tx => {
+        const amt = Number(tx.amount);
+        if (tx.type === 'income') income += amt;
+        if ((tx.type === 'expense' || tx.type === 'installment') && tx.person !== 'Relative') ourExp += amt;
+        if (tx.type === 'cc') {
+          if (tx.person === 'Relative') relCC += amt;
+          else ourExp += amt;
+        }
+        if (tx.type === 'reimbursement') relRepaid += amt;
+      });
+
+      const relUnpaid = Math.max(0, relCC - relRepaid);
+      document.getElementById('monthIncome').textContent = formatMoney(income);
+      document.getElementById('monthOurExpense').textContent = formatMoney(ourExp);
+      document.getElementById('monthRelativeExpense').textContent = formatMoney(relCC);
+      document.getElementById('relativesBreakdown').textContent = `Repaid: ${formatMoney(relRepaid)} • Owed: ${formatMoney(relUnpaid)}`;
+      const net = income - ourExp;
+      const netEl = document.getElementById('monthNet');
+      netEl.textContent = formatMoney(net);
+      netEl.className = 'value ' + (net >= 0 ? 'green' : 'red');
+
+      const visible = monthlyTx
+        .filter(tx => (pFilter === 'ALL' || tx.person === pFilter) && (tFilter === 'ALL' || tx.type === tFilter))
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      const tbody = document.getElementById('txRows');
+      if (!visible.length) {
+        tbody.innerHTML = '<tr><td colspan="10" class="sub empty-row">No entries for this month.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = visible.map(tx => {
+        const badgeCls = (tx.type === 'income' || tx.type === 'reimbursement') ? 'income' : (tx.type === 'cc' ? 'cc' : (tx.type === 'installment' ? 'inst' : 'expense'));
+        const badgeLbl = tx.type === 'cc' ? 'Card' : tx.type === 'reimbursement' ? 'Repayment' : tx.type === 'installment' ? 'Installment' : tx.type === 'income' ? 'Income' : 'Expense';
+        return `
+          <tr>
+            <td data-label="Date">${tx.date}</td>
+            <td data-label="Type"><span class="badge ${badgeCls}">${badgeLbl}</span></td>
+            <td data-label="Description">${esc(tx.desc)}${tx.relativeName ? ` <span class="sub">(${esc(tx.relativeName)})</span>` : ''}</td>
+            <td data-label="Category">${esc(tx.category)}</td>
+            <td data-label="Person">${esc(tx.person)}</td>
+            <td data-label="Code">${tx.installmentCode ? `<span class="badge inst">${esc(normalizeCode(tx.installmentCode))}</span>` : '-'}</td>
+            <td data-label="Account">${esc(tx.account)}</td>
+            <td data-label="Status">${esc(tx.status)}</td>
+            <td data-label="Amount" class="right"><b>${formatMoney(tx.amount)}</b></td>
+            <td class="actions-cell no-label right"><button type="button" class="danger" onclick="deleteTx('${tx.id}')">Del</button></td>
+          </tr>`;
+      }).join('');
+    }
+
+    window.deleteTx = function(id) {
+      const tx = state.transactions.find(t => t.id === id);
+      const label = tx ? `${tx.date} — ${tx.desc} (${php.format(Number(tx.amount || 0))})` : 'this entry';
+      if (!confirm(`Delete ${label}?`)) return;
+      state.transactions = state.transactions.filter(t => t.id !== id);
+      saveState();
+      render();
+    };
+
+    txType.addEventListener('change', syncFormFields);
+    txPerson.addEventListener('change', syncFormFields);
+    txRelativeSelect.addEventListener('change', syncFormFields);
+    filterType.addEventListener('change', () => { syncFilterFields(); render(); });
+    filterPerson.addEventListener('change', render);
+    monthPicker.addEventListener('change', render);
+
+    document.getElementById('txForm').addEventListener('submit', e => {
+      e.preventDefault();
+      let relName = '';
+      if (txPerson.value === 'Relative') {
+        relName = txRelativeSelect.value === 'OTHER' ? txRelativeCustom.value.trim() : txRelativeSelect.value;
+      }
+      state.transactions.push({
+        id: crypto.randomUUID(),
+        date: txDate.value,
+        type: txType.value,
+        category: txCategory.value,
+        person: txPerson.value,
+        relativeName: relName,
+        installmentCode: '',
+        account: txAccount.value,
+        amount: parseFloat(txAmount.value),
+        desc: txDesc.value.trim(),
+        status: txStatus.value
+      });
+      saveState();
+      render();
+      txAmount.value = '';
+      txDesc.value = '';
+      txRelativeCustom.value = '';
+      txDesc.focus();
+    });
+
+    document.getElementById('instForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const code = generateNextInstallmentCode();
+      const card = document.getElementById('instCard').value;
+      const relative = document.getElementById('instRelative').value;
+      const desc = document.getElementById('instDesc').value.trim();
+      const totalAmt = parseFloat(document.getElementById('instTotalAmt').value);
+      const terms = Math.max(1, parseInt(document.getElementById('instTerms').value, 10));
+      const paidTerms = Math.max(0, Math.min(terms, parseInt(document.getElementById('instPaidTerms').value || '0', 10)));
+      const monthlyAmt = parseFloat(document.getElementById('instMonthlyAmt').value || '0') || (totalAmt / terms);
+
+      state.installments.push({ code, card, relative, desc, totalAmt, terms, paidTerms, monthlyAmt });
+      saveState();
+      e.target.reset();
+      document.getElementById('instPaidTerms').value = '0';
+      render();
+    });
+
+    document.getElementById('addAccountBtn').addEventListener('click', () => {
+      const name = document.getElementById('newAccName').value.trim();
+      const start = parseFloat(document.getElementById('newAccStart').value || '0');
+      if (!name) return;
+      const existing = state.accounts.find(a => a.name.toLowerCase() === name.toLowerCase());
+      if (existing) existing.start = start;
+      else state.accounts.push({ id: crypto.randomUUID(), name, start });
+      saveState();
+      document.getElementById('newAccName').value = '';
+      document.getElementById('newAccStart').value = '';
+      render();
+    });
+
+    document.getElementById('exportCsv').addEventListener('click', () => {
+      const month = monthPicker.value;
+      const rows = state.transactions.filter(tx => tx.date.startsWith(month));
+      const header = ['Date','Type','Description','Category','Person','Relative Name','Installment Code','Account','Status','Amount (PHP)'];
+      const lines = rows.map(tx => [
+        tx.date, tx.type, `"${tx.desc.replace(/"/g,'""')}"`, `"${tx.category}"`,
+        tx.person, `"${(tx.relativeName||'').replace(/"/g,'""')}"`, `"${normalizeCode(tx.installmentCode).replace(/"/g,'""')}"`,
+        `"${tx.account}"`, tx.status, tx.amount
+      ].join(','));
+      const csv = '\uFEFF' + [header.join(','), ...lines].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      a.download = `expenses-${month}.csv`;
+      a.click();
+    });
+
+    document.getElementById('exportJson').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }));
+      a.download = `family-tracker-backup-${monthPicker.value}.json`;
+      a.click();
+    });
+    document.getElementById('importJsonBtn').addEventListener('click', () => document.getElementById('importJsonInput').click());
+    document.getElementById('importJsonInput').addEventListener('change', ev => {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (parsed.accounts && parsed.transactions) {
+            if (!Array.isArray(parsed.installments)) parsed.installments = [];
+            state = parsed;
+            saveState();
+            render();
+            alert('Backup restored!');
+          }
+        } catch {
+          alert('Invalid backup file.');
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    updatePrivacyButton();
+    syncFormFields();
+    syncFilterFields();
+    render();
+  </script>
+</body>
+</html>
